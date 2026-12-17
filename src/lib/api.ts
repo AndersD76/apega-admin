@@ -327,6 +327,13 @@ export interface Settings {
   commission_free?: number                  // [ATIVA] services/commission.js
   commission_outlet?: number                // [ATIVA] services/commission.js
   first_purchase_shipping_discount?: number // [ATIVA] services/promotions.js
+  first_purchase_shipping_cap?: number      // [ATIVA] services/promotions.js — teto em R$ (0 = sem teto)
+  crm_favoritos_ativo?: number              // [ATIVA] services/crm.js — 1 = lembrete de favoritos ligado
+  crm_reativar_vendedores_ativo?: number    // [ATIVA] services/crm.js — 1 = reativacao de vendedores ligada
+  ab_titulo_home?: number                   // [ATIVA] services/landing.js — 1 = teste A/B do titulo da home ligado
+  vender_comparativo?: number               // [ATIVA] services/landing.js — 1 = comparacao com o Enjoei em /vender e /taxas
+  seo_frete_teto_reais?: number             // [ATIVA] services/seo.js — frete maximo no JSON-LD da peca (0 = nao declara)
+  seo_frete_prazo_max_dias?: number         // [ATIVA] services/seo.js — prazo maximo de transporte no JSON-LD (0 = nao declara)
   cashback_buyer?: number                   // [ATIVA] services/orderState.js — pontos percentuais (2 = 2%)
   pix_fee?: number                          // sem efeito no backend
   card_fee_percent?: number                 // sem efeito no backend
@@ -1028,3 +1035,122 @@ export const getPushCampanhas = (): Promise<{ success: boolean; campanhas: PushC
 
 export const getSaldoMelhorEnvio = (): Promise<{ success: boolean; autorizado: boolean; saldo: number | null; consultado_em?: string; erro?: string }> =>
   api.get('/analytics/admin/melhorenvio/saldo')
+// ==================== Plano de vendas (página Crescimento) ====================
+
+export type FormatoIndicador = 'int' | 'pct' | 'brl'
+export type SinalIndicador = 'verde' | 'amarelo' | 'vermelho' | 'sem_dado'
+export type StatusAcao = 'nao_iniciada' | 'em_andamento' | 'concluida'
+
+export interface IndicadorPlano {
+  chave: string
+  nome: string
+  formato: FormatoIndicador
+  melhor: 'maior' | 'menor'
+  base: number | null
+  meta: number | null
+  principal?: boolean
+  apoio?: boolean
+  atual: number | null
+  semana_atual: string | null
+  serie: { semana: string; valor: number | null }[]
+  sinal: SinalIndicador
+}
+
+export interface LinhaFunilPlano {
+  plataforma: 'site' | 'app'
+  canal: string
+  campanha: string
+  sessoes: number
+  viram_peca: number
+  peca_e_carrinho: number
+  clique_comprar: number
+  checkout: number
+  clique_e_checkout: number
+  pagos: number
+  gasto: number | null
+  custo_por_peca: number | null
+}
+
+export interface AcaoPlano {
+  numero: number
+  titulo: string
+  dono: string
+  fase: number
+  indicador: string | null
+  indicador_nome: string | null
+  indicador_formato: FormatoIndicador | null
+  status: StatusAcao
+  prazo: string
+  nota: string | null
+  base: number | null
+  meta: number | null
+  atual: number | null
+  atrasada: boolean
+  atualizado_em: string
+}
+
+export interface CriterioPortao {
+  texto: string
+  valor: number | string | null
+  formato: FormatoIndicador | 'texto'
+  ok: boolean
+}
+
+export interface PortaoPlano {
+  numero: number
+  nome: string
+  data: string
+  semanas: string[]
+  criterios: CriterioPortao[]
+  status: 'atingido' | 'nao_atingido' | 'em_andamento'
+}
+
+export interface GastoMidia {
+  id: number
+  semana: string
+  campanha: string
+  canal: string
+  valor: number
+}
+
+export interface PainelPlano {
+  success: boolean
+  periodo: { inicio: string; fim: string }
+  semanas: string[]
+  indicadores: IndicadorPlano[]
+  funil: LinhaFunilPlano[]
+  acoes: AcaoPlano[]
+  portoes: PortaoPlano[]
+  demanda: {
+    dias: number
+    buscasVazias: { termo: string; vezes: number }[]
+    categorias: { categoria: string; pecas: number; visualizacoes: number; por_peca: number }[]
+  }
+  gastos: GastoMidia[]
+  avisos: { id: number; titulo: string; html: string | null; criado_em: string }[]
+  /** Visitas e compras trazidas pelo "Divulgar peça" de cada vendedora (ação 17). */
+  divulgacao?: {
+    dias: number
+    bonus_por_venda: number
+    linhas: { quem: string | null; nome: string; visitas: number; cliques_comprar: number; compras: number; bonus: number }[]
+  }
+  regras: string
+}
+
+export const getPlanoVendas = (semanas = 8): Promise<PainelPlano> =>
+  api.get('/analytics/admin/plano-vendas', { params: { semanas } })
+
+export const atualizarAcaoPlano = (
+  numero: number,
+  dados: { status?: StatusAcao; nota?: string | null }
+): Promise<{ success: boolean; acao: { numero: number; status: StatusAcao; nota: string | null } }> =>
+  api.patch(`/analytics/admin/plano-vendas/acoes/${numero}`, dados)
+
+export const lancarGastoMidia = (dados: { semana: string; campanha: string; valor: string | number; canal?: string }): Promise<{ success: boolean; gasto: GastoMidia }> =>
+  api.post('/analytics/admin/plano-vendas/gastos', dados)
+
+export const apagarGastoMidia = (id: number): Promise<{ success: boolean }> =>
+  api.delete(`/analytics/admin/plano-vendas/gastos/${id}`)
+
+export const gerarResumoPlano = (): Promise<{ success: boolean; titulo: string; atrasadas: number }> =>
+  api.post('/analytics/admin/plano-vendas/resumo-semanal')

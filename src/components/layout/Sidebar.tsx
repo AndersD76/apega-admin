@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   Sprout,
   BellRing,
+  Target,
 } from 'lucide-react'
 
 interface NavItem {
@@ -58,6 +59,11 @@ const mainNavItems: NavItem[] = [
     title: 'Carrinhos Abandonados',
     href: '/carrinhos',
     icon: <ShoppingCart className="h-5 w-5" />,
+  },
+  {
+    title: 'Crescimento',
+    href: '/crescimento',
+    icon: <Target className="h-5 w-5" />,
   },
 ]
 
@@ -111,8 +117,8 @@ const managementNavItems: NavItem[] = [
     icon: <ShieldCheck className="h-5 w-5" />,
   },
   {
-    title: 'Crescimento',
-    href: '/crescimento',
+    title: 'Busca orgânica',
+    href: '/busca-organica',
     icon: <Sprout className="h-5 w-5" />,
   },
   {
