@@ -13,6 +13,7 @@ import {
   Shield,
   Save,
   Store,
+  Globe,
   Truck,
   CreditCard,
   Loader2,
@@ -44,6 +45,32 @@ function SemEfeito({ children }: { children?: React.ReactNode }) {
   )
 }
 
+/**
+ * Réguas de e-mail e recursos de retenção (backend: services/interruptores.js).
+ * Todos nascem desligados: ao ligar, o sistema passa a escrever para pessoas
+ * reais na rodada seguinte do CRM (a cada 30 min).
+ */
+const RETENCAO = [
+  ['crm_onboarding_comprador_ativo', 'Boas-vindas de quem compra (4 e-mails)',
+    'Dia 0 como funciona, dia 1 peças do estilo da pessoa, dia 3 Compra garantida, dia 6 benefício da primeira compra (só se estiver ligado em Taxas). Sai da régua quem compra ou anuncia. Substitui o e-mail de boas-vindas e o lembrete do 4º dia.'],
+  ['crm_onboarding_vendedor_ativo', 'Boas-vindas de quem vende (3 e-mails)',
+    'Depois da primeira peça no ar: como anunciar, fotos que vendem e divulgar com o próprio link (o bônus por venda só aparece se estiver configurado).'],
+  ['crm_checkout_abandonado_ativo', 'Checkout abandonado (3 e-mails)',
+    '1 h, 24 h e 72 h depois de abrir o checkout sem pagar. Para quando a pessoa compra ou a peça sai do ar.'],
+  ['crm_beneficio_primeira_compra_ativo', 'Benefício da primeira compra (3 e-mails)',
+    'Aos 10, 20 e 35 dias de conta sem compra, lembra o benefício de frete. Só para quem aceitou promoções; nunca diz que o benefício acaba.'],
+  ['crm_reconquista_ativo', 'Reconquista (3 e-mails)',
+    '30, 60 e 90 dias sem aparecer, com o número real de peças novas dos interesses da pessoa. Sem peça nova, não manda.'],
+  ['crm_pagamento_pendente_ativo', 'Pagamento pendente (3 e-mails)',
+    'Oferta aceita esperando pagamento: um lembrete com o link para Minhas Ofertas e outro antes de a reserva vencer. Pix ou cartão que venceu sem pagamento: um aviso com o link da peça, se ela voltou para a vitrine. Transacional.'],
+  ['avise_me_ativo', 'Avise-me (alertas de busca)',
+    'Mostra "Avise-me" na busca e na categoria e manda, no máximo uma vez por dia, as peças novas que combinam com o alerta.'],
+  ['indicacao_ativa', 'Indique e ganhe',
+    'Mostra a tela de indicação no app e aceita códigos novos. Quem indica ganha o crédito de indicação no saldo quando a primeira compra da pessoa indicada é paga. O código só é aceito em conta com até 7 dias e sem compra paga; primeira compra de peça de quem indicou não gera crédito. Só ligue quando o cadastro do app guardar o código do link (?ref) e aplicar depois de criar a conta: sem isso o link não registra a indicação.'],
+  ['upsell_lojista_ativo', 'Convite para conta lojista',
+    'Quem tem 15 peças ou mais no ar vê, em Minhas peças, o cartão com a taxa de lojista e o que precisa (CNPJ). O cartão avisa que a taxa nova vale para peça anunciada ou editada depois da troca: as que já estão no ar não são reprecificadas sozinhas.'],
+] as const
+
 /** Marca [ATIVA] os campos que o backend realmente le. */
 function Ativa() {
   return (
@@ -65,6 +92,12 @@ export default function Settings() {
     commission_free: 20,
     commission_outlet: 5,
     first_purchase_shipping_discount: 20,
+    first_purchase_shipping_cap: 0,
+    crm_favoritos_ativo: 0,
+    crm_reativar_vendedores_ativo: 0,
+    ab_titulo_home: 0,
+    vender_comparativo: 0,
+    ...Object.fromEntries(RETENCAO.map(([chave]) => [chave, 0])),
     pix_fee: 0.99,
     card_fee_percent: 3.99,
     card_fee_fixed: 0.39,
@@ -122,6 +155,7 @@ export default function Settings() {
           { key: 'boleto_fee', value: settings.boleto_fee },
           { key: 'withdrawal_fee', value: settings.withdrawal_fee },
           { key: 'first_purchase_shipping_discount', value: settings.first_purchase_shipping_discount },
+          { key: 'first_purchase_shipping_cap', value: settings.first_purchase_shipping_cap },
         )
       } else if (section === 'financial') {
         updates.push(
@@ -130,9 +164,22 @@ export default function Settings() {
           { key: 'cashback_buyer', value: settings.cashback_buyer },
           { key: 'min_offer_percent', value: settings.min_offer_percent },
         )
+      } else if (section === 'site') {
+        updates.push(
+          { key: 'ab_titulo_home', value: settings.ab_titulo_home ?? 0 },
+          { key: 'vender_comparativo', value: settings.vender_comparativo ?? 0 },
+        )
+      } else if (section === 'seo') {
+        updates.push(
+          { key: 'seo_frete_teto_reais', value: settings.seo_frete_teto_reais ?? 0 },
+          { key: 'seo_frete_prazo_max_dias', value: settings.seo_frete_prazo_max_dias ?? 0 },
+        )
       } else if (section === 'notifications') {
         updates.push(
           { key: 'cart_abandon_hours', value: settings.cart_abandon_hours },
+          { key: 'crm_favoritos_ativo', value: settings.crm_favoritos_ativo ?? 0 },
+          { key: 'crm_reativar_vendedores_ativo', value: settings.crm_reativar_vendedores_ativo ?? 0 },
+          ...RETENCAO.map(([chave]) => ({ key: chave, value: settings[chave] ?? 0 })),
         )
       }
 
@@ -206,6 +253,7 @@ export default function Settings() {
           <TabsTrigger value="fees">Taxas</TabsTrigger>
           <TabsTrigger value="payments">Pagamentos</TabsTrigger>
           <TabsTrigger value="notifications">Notificacoes</TabsTrigger>
+          <TabsTrigger value="site">Site</TabsTrigger>
           <TabsTrigger value="security">Seguranca</TabsTrigger>
         </TabsList>
 
@@ -275,6 +323,27 @@ export default function Settings() {
                   </p>
                   <Ativa />
                 </div>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <Truck className="h-4 w-4 text-primary" />
+                    Teto do desconto no frete
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-muted-foreground">R$</span>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={settings.first_purchase_shipping_cap ?? 0}
+                      onChange={(e) => handleChange('first_purchase_shipping_cap', parseFloat(e.target.value))}
+                      className="pl-9"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Limite em reais por pedido. Com 100% e teto de R$ 20, a primeira compra tem frete
+                    gratis ate R$ 20. 0 = sem teto. Plano de vendas, acao 7.
+                  </p>
+                  <Ativa />
+                </div>
               </div>
 
               <Separator />
@@ -325,20 +394,6 @@ export default function Settings() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Taxa Boleto</label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-muted-foreground">R$</span>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={settings.boleto_fee}
-                      onChange={(e) => handleChange('boleto_fee', parseFloat(e.target.value))}
-                      className="pl-10"
-                    />
-                  </div>
-                  {semEfeito('boleto_fee') && <SemEfeito>A taxa cobrada de verdade e a do contrato com o Asaas.</SemEfeito>}
-                </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Taxa de Saque</label>
                   <div className="relative">
@@ -433,6 +488,66 @@ export default function Settings() {
               </Button>
             </CardContent>
           </Card>
+
+          {/* shippingDetails do JSON-LD da peca (services/seo.js). O Google pede
+              preco e prazo de frete; o Largo cota por CEP. So sai quando os dois
+              campos estao acima de zero: e uma promessa publica da empresa. */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Truck className="h-5 w-5" />
+                Frete no Google (dados estruturados da peca)
+              </CardTitle>
+              <CardDescription>
+                O Google pede, em cada peca, o frete maximo e o prazo de entrega. Preencha so com valores que a
+                empresa garante para qualquer CEP do Brasil. Com qualquer campo em 0, a pagina nao declara frete.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Frete maximo declarado</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-muted-foreground">R$</span>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      max={500}
+                      value={settings.seo_frete_teto_reais ?? 0}
+                      onChange={(e) => handleChange('seo_frete_teto_reais', parseFloat(e.target.value))}
+                      className="pl-9"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">0 = nao declarar frete.</p>
+                  <Ativa />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Prazo maximo de transporte</label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      step="1"
+                      min={0}
+                      max={60}
+                      value={settings.seo_frete_prazo_max_dias ?? 0}
+                      onChange={(e) => handleChange('seo_frete_prazo_max_dias', parseInt(e.target.value))}
+                      className="pr-12"
+                    />
+                    <span className="absolute right-3 top-2.5 text-muted-foreground">dias</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Depois da postagem. O prazo de postagem (ate 3 dias) ja entra sozinho.
+                  </p>
+                  <Ativa />
+                </div>
+              </div>
+              <Button onClick={() => handleSave('seo')} disabled={saving}>
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Salvar Alteracoes
+              </Button>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="payments" className="mt-6">
@@ -471,18 +586,53 @@ export default function Settings() {
                 <Badge variant="success">Ativo</Badge>
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="flex items-center gap-4">
-                  <div className="h-10 w-10 rounded bg-orange-100 flex items-center justify-center">
-                    <span className="font-bold text-orange-600 text-xs">BOL</span>
-                  </div>
-                  <div>
-                    <p className="font-medium">Boleto Bancario</p>
-                    <p className="text-sm text-muted-foreground">Compensacao em ate 3 dias</p>
-                  </div>
-                </div>
-                <Badge variant="success">Ativo</Badge>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Pagina que vende (home, /vender, /taxas). As duas chaves nascem
+            desligadas: o teste muda o titulo que cada visitante ve, e a
+            comparacao cita um concorrente numa pagina publica. */}
+        <TabsContent value="site" className="mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                Site: home, /vender e /taxas
+              </CardTitle>
+              <CardDescription>Aparece no site em até 10 minutos depois de salvar.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-4">
+                {([
+                  ['ab_titulo_home', 'Teste A/B do título da home',
+                    'Cada visitante novo recebe uma de 5 versões do título e fica sempre com a mesma. A exibição é registrada como "experimento_exposto" (experimento titulo_home; campo variante = versão sorteada, campo mostrada = versão que apareceu na tela) no GA4 e na telemetria própria. Desligado, todo mundo vê o título principal.'],
+                  ['vender_comparativo', 'Comparação com o Enjoei em /vender e /taxas',
+                    'Mostra lado a lado quem paga a taxa, tarifa fixa e saque, com o dado do Enjoei copiado da central de ajuda deles em 15/12/2026 e o link da fonte. Se o Enjoei mudar as regras, desligue até atualizar o texto em services/landing.js.'],
+                ] as const).map(([chave, titulo, texto]) => {
+                  const ligado = Number(settings[chave] ?? 0) === 1
+                  return (
+                    <div key={chave} className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-medium">{titulo}</p>
+                        <p className="text-sm text-muted-foreground">{texto}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={ligado ? 'default' : 'outline'}
+                        onClick={() => handleChange(chave, ligado ? 0 : 1)}
+                      >
+                        {ligado ? 'Ligado' : 'Desligado'}
+                      </Button>
+                    </div>
+                  )
+                })}
+                <p className="text-xs text-muted-foreground">Salve para aplicar.</p>
               </div>
+              <Button onClick={() => handleSave('site')} disabled={saving}>
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Salvar Alteracoes
+              </Button>
             </CardContent>
           </Card>
         </TabsContent>
@@ -532,6 +682,72 @@ export default function Settings() {
                   </div>
                   <Badge variant="success">Ativo</Badge>
                 </div>
+              </div>
+
+              <Separator />
+
+              {/* Automacoes do plano de vendas (acoes 11 e 14). Desligadas por
+                  padrao: ao ligar, o CRM passa a mandar push a pessoas reais na
+                  rodada seguinte (a cada 30 min). */}
+              <div className="space-y-4">
+                {([
+                  ['crm_favoritos_ativo', 'Lembrete de favoritos',
+                    'Push 24 a 72 h depois de favoritar uma peça que continua à venda e não está no carrinho. No máximo um a cada 7 dias por pessoa.'],
+                  ['crm_reativar_vendedores_ativo', 'Reativar vendedores parados',
+                    'Push e e-mail para quem tem peças no ar e não anuncia há 14 dias, com o número de visitas das peças. Uma vez a cada 30 dias por pessoa.'],
+                ] as const).map(([chave, titulo, texto]) => {
+                  const ligado = Number(settings[chave] ?? 0) === 1
+                  return (
+                    <div key={chave} className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-medium">{titulo}</p>
+                        <p className="text-sm text-muted-foreground">{texto}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={ligado ? 'default' : 'outline'}
+                        onClick={() => handleChange(chave, ligado ? 0 : 1)}
+                      >
+                        {ligado ? 'Ligado' : 'Desligado'}
+                      </Button>
+                    </div>
+                  )
+                })}
+                <p className="text-xs text-muted-foreground">Salve para aplicar.</p>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-4">
+                <div>
+                  <p className="font-medium">E-mails do ciclo de vida e retenção</p>
+                  <p className="text-sm text-muted-foreground">
+                    Respeitam as preferências de e-mail de cada pessoa e levam link de descadastro.
+                    Somando estas réguas e as antigas (carrinho, favoritos, reativação, anúncio parado),
+                    cada pessoa recebe no máximo 1 e-mail automático a cada 20 h (3 por semana). Ficam fora
+                    do teto os avisos sobre pedidos e ofertas e os alertas do Avise-me, que a própria pessoa
+                    pediu. Prévias em growth/emails.
+                  </p>
+                </div>
+                {RETENCAO.map(([chave, titulo, texto]) => {
+                  const ligado = Number(settings[chave] ?? 0) === 1
+                  return (
+                    <div key={chave} className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-medium">{titulo}</p>
+                        <p className="text-sm text-muted-foreground">{texto}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={ligado ? 'default' : 'outline'}
+                        onClick={() => handleChange(chave, ligado ? 0 : 1)}
+                      >
+                        {ligado ? 'Ligado' : 'Desligado'}
+                      </Button>
+                    </div>
+                  )
+                })}
+                <p className="text-xs text-muted-foreground">Salve para aplicar.</p>
               </div>
 
               <Button onClick={() => handleSave('notifications')} disabled={saving}>

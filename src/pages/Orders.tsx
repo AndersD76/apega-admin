@@ -152,6 +152,24 @@ interface OrderWithDetails extends Order {
   seller_email?: string
   buyer_avatar?: string
   seller_avatar?: string
+  /** Disputa mais recente (o "Tive um problema" do app). */
+  dispute?: {
+    id: string
+    reason: string
+    description?: string | null
+    status: string
+    opener_role: 'buyer' | 'seller'
+    created_at: string
+  } | null
+}
+
+/** Rotulos dos motivos que o app envia (components/ProblemaNoPedido.tsx). */
+const MOTIVO_DISPUTA: Record<string, string> = {
+  nao_chegou: 'A peça não chegou',
+  diferente_do_anuncio: 'Chegou diferente do anúncio',
+  defeito: 'Chegou com defeito ou dano',
+  arrependimento: 'Desistência (até 7 dias do recebimento)',
+  outro: 'Outro problema',
 }
 
 export default function Orders() {
@@ -646,6 +664,26 @@ export default function Orders() {
                   <p>{formatDateTime(selectedOrder.created_at)}</p>
                 </div>
               </div>
+
+              {/* Disputa aberta pelo app ("Tive um problema") */}
+              {selectedOrder.dispute && (
+                <div className="border border-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded-lg p-4 space-y-1">
+                  <h4 className="font-medium flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-amber-600" />
+                    Disputa ({selectedOrder.dispute.opener_role === 'buyer' ? 'aberta pela compradora' : 'aberta pela vendedora'})
+                  </h4>
+                  <p className="text-sm">
+                    <strong>{MOTIVO_DISPUTA[selectedOrder.dispute.reason] || selectedOrder.dispute.reason}</strong>
+                    {' · '}{formatDateTime(selectedOrder.dispute.created_at)}{' · '}{selectedOrder.dispute.status}
+                  </p>
+                  {selectedOrder.dispute.description && (
+                    <p className="text-sm whitespace-pre-wrap">{selectedOrder.dispute.description}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Para resolver, mude o status do pedido: Reembolsado devolve o dinheiro; Concluído libera para a vendedora.
+                  </p>
+                </div>
+              )}
 
               {/* Product Details */}
               <div className="border rounded-lg p-4">

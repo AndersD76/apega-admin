@@ -21,6 +21,7 @@ import Communications from '@/pages/Communications'
 import Reports from '@/pages/Reports'
 import Verifications from '@/pages/Verifications'
 import Crescimento from '@/pages/Crescimento'
+import BuscaOrganica from '@/pages/BuscaOrganica'
 import Push from '@/pages/Push'
 import Settings from '@/pages/Settings'
 import Support from '@/pages/Support'
@@ -60,6 +61,8 @@ function AppRoutes() {
         <Route path="produtos" element={<Products />} />
         <Route path="pedidos" element={<Orders />} />
         <Route path="carrinhos" element={<Carts />} />
+        <Route path="crescimento" element={<Crescimento />} />
+        <Route path="growth" element={<Crescimento />} />
         <Route path="envios" element={<Shipping />} />
         <Route path="financeiro" element={<Finance />} />
         <Route path="contas" element={<Contas />} />
@@ -69,7 +72,7 @@ function AppRoutes() {
         <Route path="comunicacoes" element={<Communications />} />
         <Route path="denuncias" element={<Reports />} />
         <Route path="verificacoes" element={<Verifications />} />
-        <Route path="crescimento" element={<Crescimento />} />
+        <Route path="busca-organica" element={<BuscaOrganica />} />
         <Route path="push" element={<Push />} />
         <Route path="suporte" element={<Support />} />
         <Route path="configuracoes" element={<Settings />} />
